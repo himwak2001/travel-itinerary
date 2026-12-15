@@ -1,6 +1,6 @@
-# Voyageur — Door-to-Door Travel Itinerary Platform
+# Voyageur - Door-to-Door Travel Itinerary Platform
 
-A **\$0-infrastructure** full-stack travel itinerary planner built with **React + TypeScript + Vite** and **Spring Boot 3 (Java 21) + PostgreSQL**, designed to plan every leg from leaving home to returning home—without paid AI APIs.
+A **\$0-infrastructure** full-stack travel itinerary planner built with **React + TypeScript + Vite** and **Spring Boot 3 (Java 21) + PostgreSQL**, designed to plan every leg from leaving home to returning home.
 
 ---
 
