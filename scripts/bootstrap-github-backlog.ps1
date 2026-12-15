@@ -70,9 +70,18 @@ $milestones = @(
     "Phase 4 - Offline Pass & Hardening (v2.0.0)"
 )
 
+$milestoneMap = @{}
 if (-not $DryRun) {
+    $existingMilestones = gh api "repos/$repo/milestones?state=all&per_page=100" | ConvertFrom-Json
+    foreach ($em in $existingMilestones) {
+        $milestoneMap[$em.title] = [int]$em.number
+    }
     foreach ($m in $milestones) {
-        gh api "repos/$repo/milestones" -f title="$m" 2>$null | Out-Null
+        if ($milestoneMap.ContainsKey($m)) {
+            continue
+        }
+        $createdMs = gh api "repos/$repo/milestones" -f title="$m" | ConvertFrom-Json
+        $milestoneMap[$m] = [int]$createdMs.number
     }
     Write-Host "Milestones synced." -ForegroundColor Green
 }
@@ -84,7 +93,7 @@ $tickets = @()
 $current = $null
 
 foreach ($line in $lines) {
-    if ($line -match '^#### `(VOY-\d+)`\s+[—-]\s+(.+)$') {
+    if ($line -match '^#### `(VOY-\d+)`\s+[\u2014-]\s+(.+)$') {
         if ($current) { $tickets += $current }
         $current = @{
             Id = $Matches[1]
@@ -104,37 +113,55 @@ foreach ($line in $lines) {
 }
 if ($current) { $tickets += $current }
 
-foreach ($t in $tickets) {
-    $id = $t.Id
-    $shortTitle = $t.Title
-    $body = ($t.BodyLines -join "`n").Trim()
-    $fullTitle = "[$id] $shortTitle"
+if ($tickets.Count -eq 0) {
+    Write-Error "Parsed 0 tickets from docs/BACKLOG.md. Aborting."
+}
 
-    if ($existingTitles -contains $fullTitle) {
-        Write-Host "Skipping existing: $fullTitle" -ForegroundColor DarkGray
-        continue
+$tempJsonFile = [System.IO.Path]::GetTempFileName()
+try {
+    foreach ($t in $tickets) {
+        $id = $t.Id
+        $shortTitle = $t.Title
+        $body = ($t.BodyLines -join "`n").Trim()
+        $fullTitle = "[$id] $shortTitle"
+
+        if ($existingTitles -contains $fullTitle) {
+            Write-Host "Skipping existing: $fullTitle" -ForegroundColor DarkGray
+            continue
+        }
+
+        $issueLabels = @("status:open")
+        if ($body -match "Phase 0") { $issueLabels += "phase:0-foundation"; $ms = $milestones[0] }
+        elseif ($body -match "Phase 1") { $issueLabels += "phase:1-mvp"; $ms = $milestones[1] }
+        elseif ($body -match "Phase 2") { $issueLabels += "phase:2-vibe"; $ms = $milestones[2] }
+        elseif ($body -match "Phase 3") { $issueLabels += "phase:3-smart"; $ms = $milestones[3] }
+        else { $issueLabels += "phase:4-offline"; $ms = $milestones[4] }
+
+        if ($body -match 'area:([a-z]+)') { $issueLabels += "area:$($Matches[1])" }
+        if ($body -match 'Estimate:\*\* `(\d+) pt') { $issueLabels += "points:$($Matches[1])" }
+
+        if ($DryRun) {
+            Write-Host "[DRY-RUN] $fullTitle | Labels: $($issueLabels -join ', ') | Milestone: $ms" -ForegroundColor Gray
+        } else {
+            $payload = @{
+                title     = $fullTitle
+                body      = $body
+                labels    = $issueLabels
+                milestone = $milestoneMap[$ms]
+            } | ConvertTo-Json -Depth 5
+
+            [System.IO.File]::WriteAllText($tempJsonFile, $payload, [System.Text.UTF8Encoding]::new($false))
+            gh api "repos/$repo/issues" --method POST --input $tempJsonFile | Out-Null
+
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "Failed creating issue $fullTitle"
+            }
+            Write-Host "Created: $fullTitle" -ForegroundColor Green
+        }
     }
-
-    $issueLabels = @("status:open")
-    if ($body -match "Phase 0") { $issueLabels += "phase:0-foundation"; $ms = $milestones[0] }
-    elseif ($body -match "Phase 1") { $issueLabels += "phase:1-mvp"; $ms = $milestones[1] }
-    elseif ($body -match "Phase 2") { $issueLabels += "phase:2-vibe"; $ms = $milestones[2] }
-    elseif ($body -match "Phase 3") { $issueLabels += "phase:3-smart"; $ms = $milestones[3] }
-    else { $issueLabels += "phase:4-offline"; $ms = $milestones[4] }
-
-    if ($body -match 'area:([a-z]+)') { $issueLabels += "area:$($Matches[1])" }
-    if ($body -match 'Estimate:\*\* `(\d+) pt') { $issueLabels += "points:$($Matches[1])" }
-
-    if ($DryRun) {
-        Write-Host "[DRY-RUN] $fullTitle | Labels: $($issueLabels -join ', ') | Milestone: $ms" -ForegroundColor Gray
-    } else {
-        gh issue create `
-            --title $fullTitle `
-            --body $body `
-            --label ($issueLabels -join ",") `
-            --milestone $ms | Out-Null
-
-        Write-Host "Created: $fullTitle" -ForegroundColor Green
+} finally {
+    if (Test-Path $tempJsonFile) {
+        Remove-Item $tempJsonFile -Force
     }
 }
 
