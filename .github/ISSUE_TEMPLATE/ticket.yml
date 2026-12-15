@@ -1,0 +1,62 @@
+name: "Feature / Story Ticket"
+description: "Create a Jira-style estimated engineering increment"
+title: "[VOY-XXX] Short imperative title"
+labels: ["status:open"]
+body:
+  - type: input
+    id: ticket_id
+    attributes:
+      label: "Ticket ID"
+      description: "Sequential ID matching docs/BACKLOG.md (e.g., VOY-032)"
+      placeholder: "VOY-032"
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: "Release Phase"
+      options:
+        - "Phase 0 - Foundation & CI/CD"
+        - "Phase 1 - Door-to-Door Core MVP"
+        - "Phase 2 - Travel Vibe & Collaboration"
+        - "Phase 3 - Smart Engine & Budget"
+        - "Phase 4 - Offline PWA & Hardening"
+    validations:
+      required: true
+  - type: dropdown
+    id: estimate
+    attributes:
+      label: "Story Points (Fibonacci, Max 3 pts)"
+      options:
+        - "1 pt (~1-2h)"
+        - "2 pts (~2.5-3.5h)"
+        - "3 pts (~4-5h)"
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priority"
+      options:
+        - "P0-Critical"
+        - "P1-High"
+        - "P2-Medium"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description & Scope"
+      description: "What is being built and why?"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: "Acceptance Criteria"
+      description: "Checklist of testable conditions required before moving to Done / Resolved"
+      value: |
+        - [ ] Unit/integration tests added and passing
+        - [ ] `ci-gate` green on PR to `develop`
+    validations:
+      required: true

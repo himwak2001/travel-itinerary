@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Backlog & Estimation Guide"
+    url: "../blob/develop/docs/BACKLOG.md"
+    about: "Check existing VOY-XXX ticket IDs, phases, and workflow rules"
